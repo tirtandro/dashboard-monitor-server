@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Pemantau Server</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+      --bg: #0f1117;
+      --bg2: #1a1d2e;
+      --bg3: #242840;
+      --text: #e0e0e0;
+      --text2: #9a9cb8;
+      --accent: #6c63ff;
+      --accent2: #ff6584;
+      --green: #00e676;
+      --yellow: #ffd740;
+      --red: #ff5252;
+      --blue: #40c4ff;
+      --orange: #ff9100;
+      --border: #2d3154;
+      --radius: 12px;
+    }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    header {
+      background: var(--bg2);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    header h1 {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    header .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    header .meta {
+      display: flex;
+      gap: 20px;
+      font-size: 0.85rem;
+      color: var(--text2);
+      align-items: center;
+    }
+    header .meta .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      margin-right: 6px;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+    
+    /* Action Buttons in Header */
+    .btn {
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.8rem;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: opacity 0.2s, transform 0.1s;
+      color: #fff;
+    }
+    .btn:hover { opacity: 0.9; }
+    .btn:active { transform: scale(0.96); }
+    .btn-orange { background: var(--orange); }
+    .btn-red { background: var(--red); }
+    .btn-secondary { background: var(--bg3); color: var(--text); border: 1px solid var(--border); }
+    
+    .dashboard {
+      padding: 20px;
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      transition: border-color 0.2s;
+    }
+    .card:hover { border-color: var(--accent); }
+    .card h2 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--accent);
+      margin-bottom: 14px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card h2 .icon {
+      font-size: 1.1rem;
+    }
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .stat-item {
+      background: var(--bg3);
+      border-radius: 8px;
+      padding: 12px;
+      text-align: center;
+    }
+    .stat-item .label {
+      font-size: 0.75rem;
+      color: var(--text2);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+    .stat-item .value {
+      font-size: 1.4rem;
+      font-weight: 700;
+    }
+    .stat-item .unit {
+      font-size: 0.75rem;
+      color: var(--text2);
+      margin-left: 2px;
+    }
+    .chart-container {
+      position: relative;
+      width: 100%;
+      height: 200px;
+    }
+    .chart-container.small { height: 160px; }
+    .chart-container.doughnut { height: 220px; max-width: 280px; margin: 0 auto; }
+    .progress-bar {
+      background: var(--bg3);
+      border-radius: 6px;
+      height: 10px;
+      overflow: hidden;
+      margin: 6px 0;
+    }
+    .progress-bar .fill {
+      height: 100%;
+      border-radius: 6px;
+      transition: width 0.5s ease;
+    }
+    .core-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .core-item {
+      background: var(--bg3);
+      border-radius: 6px;
+      padding: 6px 4px;
+      text-align: center;
+      font-size: 0.7rem;
+    }
+    .core-item .core-label { color: var(--text2); }
+    .core-item .core-value { font-weight: 700; font-size: 0.85rem; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+    table th {
+      text-align: left;
+      padding: 8px 10px;
+      color: var(--text2);
+      border-bottom: 1px solid var(--border);
+      font-weight: 600;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    table td {
+      padding: 7px 10px;
+      border-bottom: 1px solid rgba(45,49,84,0.5);
+    }
+    table tr:hover td { background: var(--bg3); }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.72rem;
+      font-weight: 600;
+    }
+    .badge-green { background: rgba(0,230,118,0.15); color: var(--green); }
+    .badge-yellow { background: rgba(255,215,64,0.15); color: var(--yellow); }
+    .badge-red { background: rgba(255,82,82,0.15); color: var(--red); }
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .info-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 10px;
+      background: var(--bg3);
+      border-radius: 6px;
+      font-size: 0.82rem;
+    }
+    .info-item .key { color: var(--text2); }
+    .info-item .val { font-weight: 600; text-align: right; }
+    .full-width { grid-column: 1 / -1; }
+    .color-green { color: var(--green); }
+    .color-yellow { color: var(--yellow); }
+    .color-red { color: var(--red); }
+    .color-blue { color: var(--blue); }
+    .color-accent { color: var(--accent); }
+    .color-orange { color: var(--orange); }
+    #connection-status {
+      font-size: 0.8rem;
+      padding: 4px 12px;
+      border-radius: 6px;
+    }
+    .connected { background: rgba(0,230,118,0.1); color: var(--green); }
+    .disconnected { background: rgba(255,82,82,0.1); color: var(--red); }
+    
+    /* Modal styles */
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(4px);
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .modal-overlay.active {
+      opacity: 1;
+      pointer-events: all;
+    }
+    .modal-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      max-width: 420px;
+      width: 90%;
+      text-align: center;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      transform: scale(0.9);
+      transition: transform 0.25s ease;
+    }
+    .modal-overlay.active .modal-card {
+      transform: scale(1);
+    }
+    .modal-card h3 {
+      font-size: 1.2rem;
+      margin-bottom: 12px;
+      color: var(--text);
+    }
+    .modal-card p {
+      font-size: 0.9rem;
+      color: var(--text2);
+      margin-bottom: 20px;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+    }
+    
+    @media (max-width: 800px) {
+      .grid { grid-template-columns: 1fr; }
+      .info-grid { grid-template-columns: 1fr; }
+      header { flex-direction: column; gap: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Server Health Dashboard</h1>
+    <div class="header-controls">
+      <div class="meta">
+        <span id="hostname-display"></span>
+        <span><span class="dot"></span> <span id="connection-status" class="connected">Terhubung</span></span>
+        <span id="last-update"></span>
+      </div>
+      <button class="btn btn-orange" onclick="showConfirmModal('restart')">
+        <span>🔄</span> Restart
+      </button>
+      <button class="btn btn-red" onclick="showConfirmModal('shutdown')">
+        <span>🛑</span> Shutdown
+      </button>
+    </div>
+  </header>
+
+  <div class="dashboard">
+    <!-- Power Consumption -->
+    <div class="grid" id="power-section" style="display:none">
+      <div class="card full-width">
+        <h2><span class="icon">🔌</span> Konsumsi Daya Listrik (Power)</h2>
+        <div id="power-info" class="stats-row"></div>
+        <div class="chart-container small"><canvas id="powerChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- OS Info -->
+    <div class="grid">
+      <div class="card full-width">
+        <h2><span class="icon">&#128421;</span> Informasi Sistem</h2>
+        <div id="os-info" class="info-grid"></div>
+      </div>
+    </div>
+
+    <!-- CPU + RAM -->
+    <div class="grid">
+      <div class="card">
+        <h2><span class="icon">&#9889;</span> CPU</h2>
+        <div id="cpu-info" class="stats-row"></div>
+        <div class="chart-container"><canvas id="cpuChart"></canvas></div>
+        <div id="cpu-cores" class="core-grid"></div>
+      </div>
+      <div class="card">
+        <h2><span class="icon">&#128190;</span> Memory (RAM)</h2>
+        <div id="mem-info" class="stats-row"></div>
+        <div class="chart-container doughnut"><canvas id="memChart"></canvas></div>
+        <div id="swap-info" style="margin-top:12px"></div>
+      </div>
+    </div>
+
+    <!-- CPU Temp + Network I/O Charts -->
+    <div class="grid">
+      <div class="card">
+        <h2><span class="icon">&#127777;</span> Suhu CPU</h2>
+        <div id="temp-info" class="stats-row"></div>
+        <div class="chart-container small"><canvas id="tempChart"></canvas></div>
+      </div>
+      
+      <!-- Suhu HDD/SSD -->
+      <div class="card" id="hdd-temp-section" style="display:none">
+        <h2><span class="icon">&#128190;</span> Suhu HDD/SSD</h2>
+        <div id="hdd-temp-info" class="stats-row"></div>
+        <div class="chart-container small"><canvas id="hddTempChart"></canvas></div>
+      </div>
+
+      <!-- Suhu Motherboard -->
+      <div class="card" id="mb-temp-section" style="display:none">
+        <h2><span class="icon">&#128204;</span> Suhu Motherboard</h2>
+        <div id="mb-temp-info" class="stats-row"></div>
+        <div class="chart-container small"><canvas id="mbTempChart"></canvas></div>
+      </div>
+
+      <div class="card">
+        <h2><span class="icon">&#128246;</span> Network I/O</h2>
+        <div id="net-speed" class="stats-row"></div>
+        <div class="chart-container small"><canvas id="netChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Disk + Network Interfaces -->
+    <div class="grid">
+      <div class="card">
+        <h2><span class="icon">&#128449;</span> Disk / Partisi</h2>
+        <div id="disk-table"></div>
+        <div class="chart-container" style="margin-top:14px"><canvas id="diskChart"></canvas></div>
+      </div>
+      <div class="card">
+        <h2><span class="icon">&#127760;</span> Network Interfaces</h2>
+        <div id="net-table"></div>
+      </div>
+    </div>
+
+    <!-- GPU -->
+    <div class="grid">
+      <div class="card full-width" id="gpu-section" style="display:none">
+        <h2><span class="icon">&#127918;</span> GPU</h2>
+        <div id="gpu-info"></div>
+      </div>
+    </div>
+
+    <!-- Processes -->
+    <div class="grid">
+      <div class="card full-width">
+        <h2><span class="icon">&#128202;</span> Top 10 Proses (by CPU)</h2>
+        <div id="process-table"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div class="modal-overlay" id="confirm-modal">
+    <div class="modal-card">
+      <h3 id="modal-title">Konfirmasi Perintah</h3>
+      <p id="modal-msg">Apakah Anda yakin ingin melakukan perintah ini?</p>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeConfirmModal()">Batal</button>
+        <button class="btn btn-red" id="modal-confirm-btn" onclick="executeServerAction()">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const MAX_HISTORY = 60;
+    const cpuHistory = [];
+    const tempHistory = [];
+    const powerHistory = {}; // format: { 'id': [values] }
+    const hddHistory = {}; // format: { 'id': [values] }
+    const mbHistory = {};  // format: { 'id': [values] }
+    const netRxHistory = [];
+    const netTxHistory = [];
+    const labels = [];
+
+    let currentAction = null;
+
+    function formatBytes(bytes, decimals = 1) {
+      if (!bytes || bytes === 0) return "0 B";
+      const k = 1024;
+      const sizes = ["B", "KB", "MB", "GB", "TB"];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(decimals)) + " " + sizes[i];
+    }
+
+    function formatUptimeDetailed(seconds) {
+      const d = Math.floor(seconds / 86400);
+      const h = Math.floor((seconds % 86400) / 3600);
+      const m = Math.floor((seconds % 3600) / 60);
+      const s = Math.floor(seconds % 60);
+      return `${d} hari, ${h} jam, ${m} menit, ${s} detik`;
+    }
+
+    function usageColor(pct) {
+      if (pct < 50) return "var(--green)";
+      if (pct < 80) return "var(--yellow)";
+      return "var(--red)";
+    }
+
+    function usageClass(pct) {
+      if (pct < 50) return "color-green";
+      if (pct < 80) return "color-yellow";
+      return "color-red";
+    }
+
+    function badgeClass(pct) {
+      if (pct < 50) return "badge badge-green";
+      if (pct < 80) return "badge badge-yellow";
+      return "badge badge-red";
+    }
+
+    const chartDefaults = {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 300 },
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: "#9a9cb8", maxTicksLimit: 10, font: { size: 10 } }, grid: { color: "rgba(45,49,84,0.5)" } },
+        y: { ticks: { color: "#9a9cb8", font: { size: 10 } }, grid: { color: "rgba(45,49,84,0.5)" }, min: 0 }
+      }
+    };
+
+    // CPU Chart
+    const cpuChart = new Chart(document.getElementById("cpuChart"), {
+      type: "line",
+      data: {
+        labels: [],
+        datasets: [{
+          label: "CPU %",
+          data: [],
+          borderColor: "#6c63ff",
+          backgroundColor: "rgba(108,99,255,0.1)",
+          borderWidth: 2,
+          fill: true,
+          tension: 0.3,
+          pointRadius: 0
+        }]
+      },
+      options: { ...chartDefaults, scales: { ...chartDefaults.scales, y: { ...chartDefaults.scales.y, max: 100 } } }
+    });
+
+    // Temp Chart
+    const tempChart = new Chart(document.getElementById("tempChart"), {
+      type: "line",
+      data: {
+        labels: [],
+        datasets: [{
+          label: "Suhu (C)",
+          data: [],
+          borderColor: "#ff6584",
+          backgroundColor: "rgba(255,101,132,0.1)",
+          borderWidth: 2,
+          fill: true,
+          tension: 0.3,
+          pointRadius: 0
+        }]
+      },
+      options: chartDefaults
+    });
+
+    // HDD Temp Chart
+    const hddTempChart = new Chart(document.getElementById("hddTempChart"), {
+      type: "line",
+      data: { labels: [], datasets: [] },
+      options: {
+        ...chartDefaults,
+        plugins: { legend: { display: true, labels: { color: "#9a9cb8", font: { size: 10 } } } }
+      }
+    });
+
+    // Motherboard Temp Chart
+    const mbTempChart = new Chart(document.getElementById("mbTempChart"), {
+      type: "line",
+      data: { labels: [], datasets: [] },
+      options: {
+        ...chartDefaults,
+        plugins: { legend: { display: true, labels: { color: "#9a9cb8", font: { size: 10 } } } }
+      }
+    });
+
+    // Power Chart
+    const powerChart = new Chart(document.getElementById("powerChart"), {
+      type: "line",
+      data: { labels: [], datasets: [] },
+      options: {
+        ...chartDefaults,
+        plugins: { legend: { display: true, labels: { color: "#9a9cb8", font: { size: 10 } } } }
+      }
+    });
+
+    // Network Chart
+    const netChart = new Chart(document.getElementById("netChart"), {
+      type: "line",
+      data: {
+        labels: [],
+        datasets: [
+          { label: "RX (Download)", data: [], borderColor: "#40c4ff", backgroundColor: "rgba(64,196,255,0.08)", borderWidth: 2, fill: true, tension: 0.3, pointRadius: 0 },
+          { label: "TX (Upload)", data: [], borderColor: "#ff9100", backgroundColor: "rgba(255,145,0,0.08)", borderWidth: 2, fill: true, tension: 0.3, pointRadius: 0 }
+        ]
+      },
+      options: {
+        ...chartDefaults,
+        plugins: {
+          legend: { display: true, labels: { color: "#9a9cb8", font: { size: 11 }, boxWidth: 12 } }
+        }
+      }
+    });
+
+    // Mem Chart (Doughnut)
+    const memChart = new Chart(document.getElementById("memChart"), {
+      type: "doughnut",
+      data: {
+        labels: ["Terpakai", "Tersedia"],
+        datasets: [{
+          data: [0, 100],
+          backgroundColor: ["#6c63ff", "#242840"],
+          borderWidth: 0,
+          hoverOffset: 6
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: "72%",
+        plugins: {
+          legend: { display: true, position: "bottom", labels: { color: "#9a9cb8", font: { size: 11 }, padding: 16 } }
+        }
+      }
+    });
+
+    // Disk Chart
+    const diskChart = new Chart(document.getElementById("diskChart"), {
+      type: "bar",
+      data: { labels: [], datasets: [] },
+      options: {
+        ...chartDefaults,
+        indexAxis: "y",
+        plugins: {
+          legend: { display: true, position: "top", labels: { color: "#9a9cb8", font: { size: 11 }, boxWidth: 12 } }
+        },
+        scales: {
+          x: { ...chartDefaults.scales.x, max: 100, ticks: { ...chartDefaults.scales.x.ticks, callback: v => v + "%" } },
+          y: { ...chartDefaults.scales.y, min: undefined }
+        }
+      }
+    });
+
+    // Confirm Modal Logic
+    function showConfirmModal(action) {
+      currentAction = action;
+      const modal = document.getElementById("confirm-modal");
+      const title = document.getElementById("modal-title");
+      const msg = document.getElementById("modal-msg");
+      const confirmBtn = document.getElementById("modal-confirm-btn");
+      
+      if (action === "shutdown") {
+        title.textContent = "Konfirmasi Shutdown";
+        msg.textContent = "Apakah Anda yakin ingin mematikan komputer server ini sekarang? Server akan mati dalam 5 detik.";
+        confirmBtn.className = "btn btn-red";
+        confirmBtn.textContent = "Ya, Matikan Server";
+      } else {
+        title.textContent = "Konfirmasi Restart";
+        msg.textContent = "Apakah Anda yakin ingin memulai ulang (restart) komputer server ini sekarang? Server akan restart dalam 5 detik.";
+        confirmBtn.className = "btn btn-orange";
+        confirmBtn.textContent = "Ya, Restart Server";
+      }
+      modal.classList.add("active");
+    }
+
+    function closeConfirmModal() {
+      document.getElementById("confirm-modal").classList.remove("active");
+      currentAction = null;
+    }
+
+    async function executeServerAction() {
+      if (!currentAction) return;
+      const confirmBtn = document.getElementById("modal-confirm-btn");
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = "Mengirim perintah...";
+      
+      try {
+        const res = await fetch(`/api/${currentAction}`, { method: "POST" });
+        const d = await res.json();
+        if (d.success) {
+          document.getElementById("modal-msg").innerHTML = `<span class="color-green" style="font-weight:600">${d.message}</span>. Menutup koneksi...`;
+          setTimeout(() => {
+            closeConfirmModal();
+          }, 3000);
+        } else {
+          document.getElementById("modal-msg").innerHTML = `<span class="color-red">${d.message}</span>`;
+          confirmBtn.disabled = false;
+        }
+      } catch (e) {
+        document.getElementById("modal-msg").innerHTML = `<span class="color-red">Koneksi Error: ${e.message}</span>`;
+        confirmBtn.disabled = false;
+      }
+    }
+
+    let fetchCount = 0;
+
+    async function fetchStats() {
+      try {
+        const res = await fetch("/api/stats");
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const d = await res.json();
+        fetchCount++;
+
+        document.getElementById("connection-status").textContent = "Terhubung";
+        document.getElementById("connection-status").className = "connected";
+
+        // Timestamp
+        const now = new Date(d.timestamp);
+        const timeStr = now.toLocaleTimeString("id-ID");
+        document.getElementById("last-update").textContent = "Update: " + timeStr;
+        document.getElementById("hostname-display").textContent = d.os.hostname;
+
+        // OS Info
+        document.getElementById("os-info").innerHTML = [
+          { k: "Hostname", v: d.os.hostname },
+          { k: "Platform", v: d.os.platform },
+          { k: "Distro", v: d.os.distro },
+          { k: "Release", v: d.os.release },
+          { k: "Arch", v: d.os.arch },
+          { k: "Kernel", v: d.os.kernel },
+          { k: "Uptime", v: formatUptimeDetailed(d.os.uptime) },
+          { k: "Timezone", v: d.time.timezoneName || d.time.timezone },
+        ].map(i => `<div class="info-item"><span class="key">${i.k}</span><span class="val">${i.v}</span></div>`).join("");
+
+        // Power Consumption (Watt)
+        if (d.power && d.power.length > 0) {
+          document.getElementById("power-section").style.display = "block";
+          
+          let totalPower = 0;
+          let powerHtml = "";
+          const powerColors = ["#00e676", "#ffd740", "#ff6584", "#40c4ff", "#ff9100"];
+
+          d.power.forEach((p, idx) => {
+            totalPower += p.value || 0;
+            powerHtml += `
+              <div class="stat-item">
+                <div class="label">${p.name}</div>
+                <div class="value color-green">${p.value != null ? p.value.toFixed(1) : "N/A"}<span class="unit">W</span></div>
+              </div>
+            `;
+
+            // Setup chart history
+            const pId = p.id || `power-${idx}`;
+            if (!powerHistory[pId]) {
+              powerHistory[pId] = [];
+            }
+            powerHistory[pId].push(p.value || 0);
+            if (powerHistory[pId].length > MAX_HISTORY) powerHistory[pId].shift();
+
+            // Dataset update
+            let dataset = powerChart.data.datasets.find(ds => ds.label === p.name);
+            if (!dataset) {
+              dataset = {
+                label: p.name,
+                data: [],
+                borderColor: powerColors[idx % powerColors.length],
+                backgroundColor: "transparent",
+                borderWidth: 2,
+                tension: 0.3,
+                pointRadius: 0
+              };
+              powerChart.data.datasets.push(dataset);
+            }
+            dataset.data = [...powerHistory[pId]];
+          });
+
+          // Add Total Power
+          powerHtml = `
+            <div class="stat-item" style="border: 1px solid var(--accent)">
+              <div class="label" style="color:var(--accent)">Total Konsumsi Daya</div>
+              <div class="value color-accent">${totalPower.toFixed(1)}<span class="unit">W</span></div>
+            </div>
+          ` + powerHtml;
+
+          const totalId = "power-total-total";
+          if (!powerHistory[totalId]) {
+            powerHistory[totalId] = [];
+          }
+          powerHistory[totalId].push(totalPower);
+          if (powerHistory[totalId].length > MAX_HISTORY) powerHistory[totalId].shift();
+
+          let totalDataset = powerChart.data.datasets.find(ds => ds.label === "Total Power");
+          if (!totalDataset) {
+            totalDataset = {
+              label: "Total Power",
+              data: [],
+              borderColor: "#6c63ff",
+              backgroundColor: "rgba(108,99,255,0.05)",
+              borderWidth: 2.5,
+              tension: 0.3,
+              pointRadius: 0,
+              fill: true
+            };
+            powerChart.data.datasets.unshift(totalDataset); // put at front
+          }
+          totalDataset.data = [...powerHistory[totalId]];
+
+          document.getElementById("power-info").innerHTML = powerHtml;
+          powerChart.data.labels = [...labels];
+          powerChart.update("none");
+        }
+
+        // CPU
+        const cpuPct = d.cpu.currentLoad.toFixed(1);
+        document.getElementById("cpu-info").innerHTML = `
+          <div class="stat-item"><div class="label">Usage</div><div class="value ${usageClass(cpuPct)}">${cpuPct}<span class="unit">%</span></div></div>
+          <div class="stat-item"><div class="label">Model</div><div class="value" style="font-size:0.8rem">${d.cpu.brand}</div></div>
+          <div class="stat-item"><div class="label">Speed</div><div class="value">${d.cpu.speed}<span class="unit">GHz</span></div></div>
+          <div class="stat-item"><div class="label">Cores</div><div class="value">${d.cpu.physicalCores}<span class="unit">P</span> / ${d.cpu.cores}<span class="unit">L</span></div></div>
+        `;
+
+        // CPU per core
+        if (d.cpu.cpuLoadPerCore && d.cpu.cpuLoadPerCore.length) {
+          document.getElementById("cpu-cores").innerHTML = d.cpu.cpuLoadPerCore.map((load, i) =>
+            `<div class="core-item"><div class="core-label">C${i}</div><div class="core-value ${usageClass(load)}">${load.toFixed(0)}%</div></div>`
+          ).join("");
+        }
+
+        // CPU Chart
+        const label = timeStr;
+        cpuHistory.push(parseFloat(cpuPct));
+        labels.push(label);
+        if (cpuHistory.length > MAX_HISTORY) { cpuHistory.shift(); labels.shift(); }
+        cpuChart.data.labels = [...labels];
+        cpuChart.data.datasets[0].data = [...cpuHistory];
+        cpuChart.update("none");
+
+        // Memory
+        const memPct = parseFloat(d.memory.usagePercent);
+        document.getElementById("mem-info").innerHTML = `
+          <div class="stat-item"><div class="label">Terpakai</div><div class="value ${usageClass(memPct)}">${formatBytes(d.memory.used)}</div></div>
+          <div class="stat-item"><div class="label">Tersedia</div><div class="value color-green">${formatBytes(d.memory.available)}</div></div>
+          <div class="stat-item"><div class="label">Total</div><div class="value">${formatBytes(d.memory.total)}</div></div>
+          <div class="stat-item"><div class="label">Usage</div><div class="value ${usageClass(memPct)}">${memPct}<span class="unit">%</span></div></div>
+        `;
+        memChart.data.datasets[0].data = [memPct, (100 - memPct).toFixed(1)];
+        memChart.update("none");
+
+        // Swap
+        if (d.memory.swapTotal > 0) {
+          const swapPct = ((d.memory.swapUsed / d.memory.swapTotal) * 100).toFixed(1);
+          document.getElementById("swap-info").innerHTML = `
+            <div class="stats-row">
+              <div class="stat-item"><div class="label">Swap Used</div><div class="value" style="font-size:1rem">${formatBytes(d.memory.swapUsed)} / ${formatBytes(d.memory.swapTotal)}</div></div>
+              <div class="stat-item"><div class="label">Swap %</div><div class="value ${usageClass(swapPct)}" style="font-size:1rem">${swapPct}%</div></div>
+            </div>
+          `;
+        }
+
+        // Temperature
+        const temp = d.cpu.temperature;
+        const tempStr = temp != null ? temp + " C" : "N/A";
+        const tempVal = temp || 0;
+        document.getElementById("temp-info").innerHTML = `
+          <div class="stat-item"><div class="label">CPU Utama</div><div class="value ${tempVal > 80 ? 'color-red' : tempVal > 60 ? 'color-yellow' : 'color-green'}">${tempStr}</div></div>
+        `;
+        if (d.cpu.temperaturePerCore && d.cpu.temperaturePerCore.length) {
+          document.getElementById("temp-info").innerHTML += d.cpu.temperaturePerCore.map((t, i) =>
+            `<div class="stat-item"><div class="label">Core ${i}</div><div class="value" style="font-size:1rem">${t != null ? t + " C" : "N/A"}</div></div>`
+          ).join("");
+        }
+        tempHistory.push(tempVal);
+        if (tempHistory.length > MAX_HISTORY) tempHistory.shift();
+        tempChart.data.labels = [...labels];
+        tempChart.data.datasets[0].data = [...tempHistory];
+        tempChart.update("none");
+
+        // Network speed
+        const totalRx = d.network.stats.reduce((s, n) => s + (n.rxSec || 0), 0);
+        const totalTx = d.network.stats.reduce((s, n) => s + (n.txSec || 0), 0);
+        const totalRxBytes = d.network.stats.reduce((s, n) => s + (n.rxBytes || 0), 0);
+        const totalTxBytes = d.network.stats.reduce((s, n) => s + (n.txBytes || 0), 0);
+        document.getElementById("net-speed").innerHTML = `
+          <div class="stat-item"><div class="label">Download</div><div class="value color-blue" style="font-size:1rem">${formatBytes(totalRx)}/s</div></div>
+          <div class="stat-item"><div class="label">Upload</div><div class="value color-orange" style="font-size:1rem">${formatBytes(totalTx)}/s</div></div>
+          <div class="stat-item"><div class="label">Total RX</div><div class="value" style="font-size:1rem">${formatBytes(totalRxBytes)}</div></div>
+          <div class="stat-item"><div class="label">Total TX</div><div class="value" style="font-size:1rem">${formatBytes(totalTxBytes)}</div></div>
+        `;
+        netRxHistory.push(totalRx);
+        netTxHistory.push(totalTx);
+        if (netRxHistory.length > MAX_HISTORY) { netRxHistory.shift(); netTxHistory.shift(); }
+        netChart.data.labels = [...labels];
+        netChart.data.datasets[0].data = [...netRxHistory];
+        netChart.data.datasets[1].data = [...netTxHistory];
+        netChart.update("none");
+
+        // Disk
+        if (d.disk.filesystems.length) {
+          let tableHtml = `<table><thead><tr><th>Mount</th><th>FS</th><th>Size</th><th>Used</th><th>Free</th><th>Usage</th></tr></thead><tbody>`;
+          d.disk.filesystems.forEach(fs => {
+            tableHtml += `<tr>
+              <td>${fs.mount}</td>
+              <td>${fs.type}</td>
+              <td>${formatBytes(fs.size)}</td>
+              <td>${formatBytes(fs.used)}</td>
+              <td>${formatBytes(fs.available)}</td>
+              <td><span class="${badgeClass(fs.usePercent)}">${fs.usePercent.toFixed(1)}%</span>
+                <div class="progress-bar"><div class="fill" style="width:${fs.usePercent}%;background:${usageColor(fs.usePercent)}"></div></div>
+              </td>
+            </tr>`;
+          });
+          tableHtml += "</tbody></table>";
+          document.getElementById("disk-table").innerHTML = tableHtml;
+
+          diskChart.data.labels = d.disk.filesystems.map(fs => fs.mount);
+          diskChart.data.datasets = [{
+            label: "Terpakai %",
+            data: d.disk.filesystems.map(fs => fs.usePercent.toFixed(1)),
+            backgroundColor: d.disk.filesystems.map(fs => usageColor(fs.usePercent)),
+            borderWidth: 0,
+            borderRadius: 4,
+            barThickness: 18
+          }];
+          diskChart.update("none");
+        }
+
+        // Network Interfaces
+        let netHtml = `<table><thead><tr><th>Interface</th><th>IPv4</th><th>MAC</th><th>Type</th><th>Speed</th><th>Status</th></tr></thead><tbody>`;
+        d.network.interfaces.forEach(n => {
+          const stClass = n.operstate === "up" ? "badge badge-green" : "badge badge-red";
+          netHtml += `<tr>
+            <td>${n.iface}</td>
+            <td>${n.ip4 || "-"}</td>
+            <td style="font-family:monospace;font-size:0.78rem">${n.mac || "-"}</td>
+            <td>${n.type || "-"}</td>
+            <td>${n.speed ? n.speed + " Mbps" : "-"}</td>
+            <td><span class="${stClass}">${n.operstate || "?"}</span></td>
+          </tr>`;
+        });
+        netHtml += "</tbody></table>";
+        document.getElementById("net-table").innerHTML = netHtml;
+
+        // GPU
+        if (d.gpu && d.gpu.length > 0) {
+          document.getElementById("gpu-section").style.display = "block";
+          let gpuHtml = '<div class="grid" style="gap:12px">';
+          d.gpu.forEach((g, i) => {
+            const vramPct = g.memoryTotal ? ((g.memoryUsed / g.memoryTotal) * 100).toFixed(1) : null;
+            gpuHtml += `<div>
+              <div class="stats-row">
+                <div class="stat-item"><div class="label">GPU ${i}</div><div class="value" style="font-size:0.85rem">${g.model}</div></div>
+                <div class="stat-item"><div class="label">Vendor</div><div class="value" style="font-size:0.85rem">${g.vendor}</div></div>
+                <div class="stat-item"><div class="label">VRAM</div><div class="value" style="font-size:1rem">${g.vram ? g.vram + " MB" : "N/A"}</div></div>
+                <div class="stat-item"><div class="label">Suhu</div><div class="value ${g.temperatureGpu > 80 ? 'color-red' : g.temperatureGpu > 60 ? 'color-yellow' : 'color-green'}" style="font-size:1rem">${g.temperatureGpu != null ? g.temperatureGpu + " C" : "N/A"}</div></div>
+                ${g.utilizationGpu != null ? `<div class="stat-item"><div class="label">Util</div><div class="value ${usageClass(g.utilizationGpu)}" style="font-size:1rem">${g.utilizationGpu}%</div></div>` : ""}
+                ${vramPct != null ? `<div class="stat-item"><div class="label">VRAM Used</div><div class="value" style="font-size:0.85rem">${g.memoryUsed} / ${g.memoryTotal} MB</div></div>` : ""}
+                ${g.fanSpeed != null ? `<div class="stat-item"><div class="label">Fan</div><div class="value" style="font-size:1rem">${g.fanSpeed}%</div></div>` : ""}
+              </div>
+            </div>`;
+          });
+          gpuHtml += "</div>";
+          document.getElementById("gpu-info").innerHTML = gpuHtml;
+        }
+
+        // Processes
+        let procHtml = `<table><thead><tr><th>PID</th><th>Nama</th><th>CPU %</th><th>MEM %</th><th>MEM RSS</th><th>Command</th></tr></thead><tbody>`;
+        d.processes.forEach(p => {
+          procHtml += `<tr>
+            <td>${p.pid}</td>
+            <td style="font-weight:600">${p.name}</td>
+            <td><span class="${badgeClass(p.cpu)}">${p.cpu.toFixed(1)}%</span></td>
+            <td><span class="${badgeClass(p.mem)}">${p.mem.toFixed(1)}%</span></td>
+            <td>${formatBytes(p.memRss * 1024)}</td>
+            <td style="font-size:0.75rem;color:var(--text2);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.command}</td>
+          </tr>`;
+        });
+        procHtml += "</tbody></table>";
+        document.getElementById("process-table").innerHTML = procHtml;
+
+        // HDD/SSD Temperatures
+        if (d.temperatures && d.temperatures.hdd && d.temperatures.hdd.length > 0) {
+          document.getElementById("hdd-temp-section").style.display = "block";
+          document.getElementById("hdd-temp-info").innerHTML = d.temperatures.hdd.map((h, i) =>
+            `<div class="stat-item"><div class="label">Disk ${i}</div><div class="value ${h.value > 50 ? 'color-red' : h.value > 40 ? 'color-yellow' : 'color-green'}" style="font-size:1rem">${h.value != null ? h.value + " C" : "N/A"}</div></div>`
+          ).join("");
+
+          // Update HDD Chart
+          const hddColors = ["#40c4ff", "#ff9100", "#00e676", "#ffd740", "#ff6584"];
+          d.temperatures.hdd.forEach((h, idx) => {
+            const hddId = h.id || `disk-${idx}`;
+            if (!hddHistory[hddId]) {
+              hddHistory[hddId] = [];
+            }
+            hddHistory[hddId].push(h.value || 0);
+            if (hddHistory[hddId].length > MAX_HISTORY) hddHistory[hddId].shift();
+
+            // Find or create dataset
+            let dataset = hddTempChart.data.datasets.find(ds => ds.label === `Disk ${idx}`);
+            if (!dataset) {
+              dataset = {
+                label: `Disk ${idx}`,
+                data: [],
+                borderColor: hddColors[idx % hddColors.length],
+                backgroundColor: "transparent",
+                borderWidth: 2,
+                tension: 0.3,
+                pointRadius: 0
+              };
+              hddTempChart.data.datasets.push(dataset);
+            }
+            dataset.data = [...hddHistory[hddId]];
+          });
+          hddTempChart.data.labels = [...labels];
+          hddTempChart.update("none");
+        }
+
+        // Motherboard Temperatures
+        if (d.temperatures && d.temperatures.motherboard && d.temperatures.motherboard.length > 0) {
+          document.getElementById("mb-temp-section").style.display = "block";
+          document.getElementById("mb-temp-info").innerHTML = d.temperatures.motherboard.map(m =>
+            `<div class="stat-item"><div class="label">${m.name}</div><div class="value ${m.value > 80 ? 'color-red' : m.value > 60 ? 'color-yellow' : 'color-green'}" style="font-size:1rem">${m.value != null ? m.value + " C" : "N/A"}</div></div>`
+          ).join("");
+
+          // Update MB Chart
+          const mbColors = ["#e040fb", "#00e5ff", "#ff3d00", "#76ff03", "#6c63ff"];
+          d.temperatures.motherboard.forEach((m, idx) => {
+            const mbId = m.id || `mb-${idx}`;
+            if (!mbHistory[mbId]) {
+              mbHistory[mbId] = [];
+            }
+            mbHistory[mbId].push(m.value || 0);
+            if (mbHistory[mbId].length > MAX_HISTORY) mbHistory[mbId].shift();
+
+            // Find or create dataset
+            let dataset = mbTempChart.data.datasets.find(ds => ds.label === m.name);
+            if (!dataset) {
+              dataset = {
+                label: m.name,
+                data: [],
+                borderColor: mbColors[idx % mbColors.length],
+                backgroundColor: "transparent",
+                borderWidth: 2,
+                tension: 0.3,
+                pointRadius: 0
+              };
+              mbTempChart.data.datasets.push(dataset);
+            }
+            dataset.data = [...mbHistory[mbId]];
+          });
+          mbTempChart.data.labels = [...labels];
+          mbTempChart.update("none");
+        }
+
+      } catch (err) {
+        console.error("Fetch error:", err);
+        document.getElementById("connection-status").textContent = "Terputus";
+        document.getElementById("connection-status").className = "disconnected";
+      }
+    }
+
+    fetchStats();
+    setInterval(fetchStats, 2000);
+  </script>
+</body>
+</html>
